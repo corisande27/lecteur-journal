@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#30231c">
+  <meta name="description" content="Lecteur web réutilisable pour lire un journal PDF en tournant les pages.">
+  <title>Le Kiosque — lecteur de journaux PDF</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #34251d;
+      --muted: #746356;
+      --paper: #fbf7ed;
+      --cream: #f4ead8;
+      --gold: #cba66a;
+      --line: rgba(76, 50, 32, .16);
+      --shadow: 0 24px 70px rgba(28, 17, 10, .25);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: Georgia, "Times New Roman", serif;
+      background:
+        linear-gradient(115deg, rgba(44, 31, 22, .92), rgba(71, 48, 32, .76)),
+        url("./assets/parchment-paper.jpg") center / cover fixed;
+    }
+    button, input { font: inherit; }
+    .site-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1.15rem clamp(1rem, 4vw, 3.5rem);
+      color: #f9f3e7;
+      border-bottom: 1px solid rgba(255,255,255,.16);
+    }
+    .brand { display: flex; align-items: center; gap: .8rem; min-width: 0; }
+    .brand-mark {
+      width: 2.65rem; height: 2.65rem; flex: 0 0 2.65rem;
+      display: grid; place-items: center; border: 1px solid rgba(231,199,143,.75);
+      border-radius: 50%; color: #ead2a8; font-size: 1.35rem;
+    }
+    .brand-name { margin: 0; font-size: 1.15rem; letter-spacing: .08em; text-transform: uppercase; }
+    .brand-sub { margin: .18rem 0 0; color: rgba(249,243,231,.72); font: .82rem/1.3 Arial, sans-serif; }
+    .header-note { color: rgba(249,243,231,.76); font: .78rem/1.4 Arial, sans-serif; text-align: right; }
+    main { width: min(1320px, 100%); margin: 0 auto; padding: clamp(1.1rem, 3vw, 2.25rem); }
+    .intro { margin: .2rem 0 1.35rem; color: #fbf5e8; text-align: center; }
+    .eyebrow { margin: 0 0 .45rem; color: #e3c18a; font: 700 .7rem/1.2 Arial, sans-serif; letter-spacing: .2em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(1.8rem, 4vw, 2.75rem); font-weight: 500; letter-spacing: -.025em; }
+    .intro p:last-child { margin: .55rem 0 0; color: rgba(251,245,232,.75); font: .95rem/1.5 Arial, sans-serif; }
+    .panel {
+      max-width: 780px; margin: 1.3rem auto 1.5rem; padding: clamp(1.1rem, 3vw, 2rem);
+      border: 1px solid rgba(226, 203, 167, .54); border-radius: 17px;
+      background: rgba(251, 247, 237, .97); box-shadow: var(--shadow);
+    }
+    .panel h2 { margin: 0 0 .55rem; font-size: 1.45rem; font-weight: 500; }
+    .panel p { color: var(--muted); font: .92rem/1.55 Arial, sans-serif; }
+    .url-form { display: flex; gap: .65rem; margin: 1rem 0 .75rem; }
+    .url-form input, .share-row input {
+      min-width: 0; width: 100%; padding: .85rem .95rem; color: var(--ink); border: 1px solid #cbbda8;
+      border-radius: 8px; background: #fffdf8; font: .94rem Arial, sans-serif;
+    }
+    button {
+      cursor: pointer; border: 0; border-radius: 8px; padding: .8rem 1rem;
+      color: #fffaf0; background: #60442f; transition: transform .15s ease, background .15s ease;
+      font: 700 .87rem Arial, sans-serif; white-space: nowrap;
+    }
+    button:hover:not(:disabled) { background: #79583a; transform: translateY(-1px); }
+    button:focus-visible, input:focus-visible { outline: 3px solid #cba66a; outline-offset: 2px; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .secondary { color: #513a29; background: #eee3d1; }
+    .secondary:hover:not(:disabled) { color: #3d291b; background: #e5d4b9; }
+    .file-row { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; margin-top: 1rem; }
+    .file-row label { font: .88rem Arial, sans-serif; color: var(--muted); }
+    .file-row input { max-width: 100%; font: .85rem Arial, sans-serif; }
+    .hint { margin: .7rem 0 0; padding-left: .8rem; border-left: 2px solid var(--gold); }
+    .status { min-height: 1.5em; margin: .65rem 0 0; color: #66492f; font: .88rem/1.45 Arial, sans-serif; }
+    .error { color: #9f2d24; }
+    .progress-wrap { display: none; margin-top: .5rem; }
+    progress { width: 100%; height: .55rem; accent-color: #8c6940; }
+    .share-box { display: none; margin-top: 1rem; padding: .9rem; border-radius: 9px; background: #f0e7d8; }
+    .share-box p { margin: 0 0 .5rem; }
+    .share-row { display: flex; gap: .5rem; }
+    .share-row input { padding: .65rem; font-size: .8rem; }
+    .reader { margin-top: 1.15rem; overflow: hidden; border: 1px solid rgba(226,203,167,.55); border-radius: 16px; background: #f4ead8; box-shadow: var(--shadow); }
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap;
+      padding: .75rem 1rem; color: #fbf5e8; background: #30231c;
+    }
+    .tool-group { display: flex; align-items: center; gap: .5rem; }
+    .toolbar button { padding: .58rem .8rem; color: #fbf5e8; border: 1px solid rgba(255,255,255,.2); background: #49372b; font-size: .82rem; }
+    .toolbar button:hover:not(:disabled) { background: #65503d; }
+    .page-count { min-width: 6rem; text-align: center; color: #f4e8d2; font: .84rem Arial, sans-serif; }
+    .reader-stage {
+      min-height: min(73vh, 850px); display: flex; align-items: center; justify-content: center;
+      padding: clamp(.5rem, 2.4vw, 1.5rem); overflow: hidden;
+      background:
+        radial-gradient(ellipse at center, rgba(246, 231, 206, .96), rgba(194, 163, 121, .45)),
+        url("./assets/parchment-paper.jpg") center / cover;
+    }
+    #flipbook { width: 100%; max-width: 1160px; margin: 0 auto; }
+    #flipbook .page { background: #fffefb; overflow: hidden; }
+    #flipbook .page img { display: block; width: 100%; height: 100%; object-fit: contain; background: #fffefb; }
+    .reader-note { padding: .65rem 1rem; color: #6e5a47; background: #f7f0e4; text-align: center; font: .77rem/1.4 Arial, sans-serif; }
+    .site-footer { padding: 1.1rem 1rem 1.5rem; color: rgba(249,243,231,.66); text-align: center; font: .72rem/1.55 Arial, sans-serif; }
+    .site-footer a { color: #ecd3a7; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    @media (max-width: 680px) {
+      .site-header { align-items: flex-start; }
+      .header-note { max-width: 9rem; font-size: .7rem; }
+      .url-form { flex-direction: column; }
+      .reader-stage { min-height: 62vh; padding: .35rem; }
+      .toolbar { justify-content: center; }
+      .toolbar .tool-group:last-child { width: 100%; justify-content: center; }
+      .share-row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">❧</div>
+      <div>
+        <p class="brand-name">Le Kiosque</p>
+        <p class="brand-sub">Le plaisir de feuilleter, en ligne</p>
+      </div>
+    </div>
+    <div class="header-note">Lecteur réutilisable<br>pour vos journaux PDF</div>
+  </header>
+
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">Votre lecture prend vie</p>
+      <h1 id="page-title">Un journal, page après page</h1>
+      <p>Ouvrez un PDF en ligne et feuilletez-le comme un livre.</p>
+    </section>
+
+    <section class="panel" id="setup-panel" aria-labelledby="setup-title">
+      <h2 id="setup-title">Choisir le journal à lire</h2>
+      <p>Collez l’adresse publique du PDF pour créer un lien de lecture à placer derrière votre bouton « Lire le journal ».</p>
+      <form class="url-form" id="url-form">
+        <label class="sr-only" for="pdf-url">Adresse publique du PDF</label>
+        <input id="pdf-url" type="url" placeholder="https://exemple.fr/mon-journal.pdf" autocomplete="url" required>
+        <button type="submit">Ouvrir le journal</button>
+      </form>
+      <div class="file-row">
+        <label for="pdf-file">Ou choisir un PDF sur cet ordinateur (lecture privée, non partagée) :</label>
+        <input id="pdf-file" type="file" accept="application/pdf,.pdf">
+      </div>
+      <p class="hint">Pour que les visiteurs puissent lire le journal, le PDF doit lui-même être accessible publiquement. Son hébergeur doit autoriser la lecture par le navigateur (même site ou CORS activé). Le lecteur n’envoie pas le fichier sur un serveur.</p>
+      <div class="progress-wrap" id="progress-wrap"><progress id="progress" max="100" value="0"></progress></div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <div class="share-box" id="share-box">
+        <p><strong>Lien prêt pour votre bouton « Lire le journal »</strong><br>Copiez-le, puis collez-le comme adresse du bouton sur votre site.</p>
+        <div class="share-row">
+          <label class="sr-only" for="share-link">Lien direct vers le journal</label>
+          <input id="share-link" readonly>
+          <button type="button" class="secondary" id="copy-link">Copier le lien</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="reader" id="reader" hidden aria-label="Lecteur PDF à pages tournantes">
+      <div class="toolbar">
+        <div class="tool-group">
+          <button type="button" id="change-pdf" class="secondary">Changer de journal</button>
+        </div>
+        <div class="tool-group" aria-label="Navigation dans le journal">
+          <button type="button" id="prev-page" aria-label="Page précédente" disabled>← Précédent</button>
+          <span class="page-count" id="page-count" aria-live="polite">— / —</span>
+          <button type="button" id="next-page" aria-label="Page suivante" disabled>Suivant →</button>
+        </div>
+        <div class="tool-group">
+          <button type="button" id="sound-toggle" aria-pressed="true">Son du feuilletage : activé</button>
+          <button type="button" id="fullscreen">Plein écran</button>
+        </div>
+      </div>
+      <div class="reader-stage" id="reader-stage">
+        <div id="flipbook" aria-label="Pages du journal"></div>
+      </div>
+      <div class="reader-note">Utilisez les flèches, les boutons ou faites glisser le coin d’une page. Le son est synthétisé dans le navigateur.</div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    Lecteur utilisant PDF.js (Apache-2.0) et StPageFlip (MIT) — notices dans <a href="./assets/LICENSE-PDFJS.txt">les licences PDF.js</a> et <a href="./assets/LICENSE-PAGEFLIP.txt">StPageFlip</a>.<br>
+    Texture papier : <a href="https://www.photos-public-domain.com/2011/02/10/light-colored-parchment-paper-texture/" target="_blank" rel="noopener">Photos Public Domain</a>, gratuite pour tout usage.
+  </footer>
+
+  <script src="./assets/pdf.min.js"></script>
+  <script src="./assets/page-flip.browser.js"></script>
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = './assets/pdf.worker.min.js';
+    const $ = (id) => document.getElementById(id);
+    const setupPanel = $('setup-panel');
+    const reader = $('reader');
+    const statusEl = $('status');
+    const progressWrap = $('progress-wrap');
+    const progressEl = $('progress');
+    const pdfUrlInput = $('pdf-url');
+    const shareBox = $('share-box');
+    const shareLink = $('share-link');
+    const flipbookEl = $('flipbook');
+    let pageFlip = null;
+    let totalPages = 0;
+    let currentPage = 0;
+    let audioContext = null;
+    let soundEnabled = true;
+    let localFileUrl = null;
+
+    function setStatus(message, isError = false) {
+      statusEl.textContent = message;
+      statusEl.classList.toggle('error', isError);
+    }
+
+    function resetReader() {
+      if (pageFlip) {
+        try { pageFlip.destroy(); } catch (_) {}
+        pageFlip = null;
+      }
+      flipbookEl.innerHTML = '';
+      $('page-count').textContent = '— / —';
+      $('prev-page').disabled = true;
+      $('next-page').disabled = true;
+      reader.hidden = true;
+    }
+
+    function shareableLink(sourceUrl) {
+      return `${window.location.origin}${window.location.pathname}?pdf=${encodeURIComponent(sourceUrl)}`;
+    }
+
+    async function openPdf(source, isLocal = false) {
+      resetReader();
+      shareBox.style.display = 'none';
+      progressWrap.style.display = 'block';
+      progressEl.value = 0;
+      $('url-form').querySelector('button').disabled = true;
+      $('pdf-file').disabled = true;
+      setStatus('Ouverture du PDF…');
+      try {
+        const task = pdfjsLib.getDocument({ url: source, withCredentials: false });
+        const pdf = await task.promise;
+        totalPages = pdf.numPages;
+        const firstPage = await pdf.getPage(1);
+        const baseViewport = firstPage.getViewport({ scale: 1 });
+        const renderScale = Math.min(1.45, 760 / baseViewport.width);
+        const pageWidth = Math.round(baseViewport.width * renderScale);
+        const pageHeight = Math.round(baseViewport.height * renderScale);
+        const pageNodes = [];
+
+        for (let pageNumber = 1; pageNumber <= totalPages; pageNumber++) {
+          const page = await pdf.getPage(pageNumber);
+          const viewport = page.getViewport({ scale: renderScale });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          const context = canvas.getContext('2d', { alpha: false });
+          context.fillStyle = '#fffefb';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: context, viewport }).promise;
+          const pageNode = document.createElement('div');
+          pageNode.className = 'page';
+          pageNode.setAttribute('aria-label', `Page ${pageNumber}`);
+          const image = document.createElement('img');
+          image.alt = `Page ${pageNumber} du journal`;
+          image.src = canvas.toDataURL('image/jpeg', 0.9);
+          pageNode.appendChild(image);
+          pageNodes.push(pageNode);
+          progressEl.value = Math.round((pageNumber / totalPages) * 100);
+          setStatus(`Préparation des pages… ${pageNumber} sur ${totalPages}`);
+          canvas.width = 1;
+          canvas.height = 1;
+        }
+
+        pageFlip = new St.PageFlip(flipbookEl, {
+          width: pageWidth,
+          height: pageHeight,
+          size: 'stretch',
+          minWidth: 260,
+          maxWidth: 920,
+          minHeight: 360,
+          maxHeight: 1280,
+          autoSize: true,
+          maxShadowOpacity: 0.44,
+          showCover: false,
+          mobileScrollSupport: false,
+          flippingTime: 850,
+          usePortrait: true,
+          drawShadow: true,
+          startPage: 0
+        });
+        pageFlip.loadFromHTML(pageNodes);
+        pageFlip.on('flip', (event) => {
+          currentPage = typeof event.data === 'number' ? event.data : pageFlip.getCurrentPageIndex();
+          updateControls();
+        });
+        pageFlip.on('changeState', (event) => {
+          if (event.data === 'flipping') playPageSound();
+        });
+        currentPage = 0;
+        updateControls();
+        reader.hidden = false;
+        setupPanel.hidden = true;
+        progressWrap.style.display = 'none';
+        if (isLocal) {
+          shareBox.style.display = 'none';
+          setStatus('PDF ouvert depuis cet ordinateur. Il reste privé et n’est pas transmis aux visiteurs.');
+        } else {
+          const publicUrl = new URL(source, window.location.href).href;
+          pdfUrlInput.value = publicUrl;
+          shareLink.value = shareableLink(publicUrl);
+          shareBox.style.display = 'block';
+          setStatus('Journal prêt à être lu. Le lien ci-dessus ouvre directement ce PDF.');
+        }
+      } catch (error) {
+        console.error('PDF load error:', error);
+        progressWrap.style.display = 'none';
+        setupPanel.hidden = false;
+        reader.hidden = true;
+        const reason = error && error.message ? error.message : 'Erreur de lecture.';
+        setStatus(`Impossible d’ouvrir ce PDF. Vérifiez que son adresse est publique, que le fichier est bien un PDF et que son hébergeur autorise l’accès du navigateur (CORS). Détail : ${reason}`, true);
+      } finally {
+        $('url-form').querySelector('button').disabled = false;
+        $('pdf-file').disabled = false;
+      }
+    }
+
+    function updateControls() {
+      if (!pageFlip) return;
+      currentPage = pageFlip.getCurrentPageIndex();
+      $('page-count').textContent = `${currentPage + 1} / ${totalPages}`;
+      $('prev-page').disabled = currentPage <= 0;
+      $('next-page').disabled = currentPage >= totalPages - 1;
+    }
+
+    async function warmAudio() {
+      if (!soundEnabled) return;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioContext) audioContext = new AudioContextClass();
+      if (audioContext.state === 'suspended') {
+        try { await audioContext.resume(); } catch (_) {}
+      }
+    }
+
+    function playPageSound() {
+      if (!soundEnabled) return;
+      warmAudio().then(() => {
+        if (!audioContext || audioContext.state !== 'running') return;
+        const duration = 0.23;
+        const count = Math.floor(audioContext.sampleRate * duration);
+        const buffer = audioContext.createBuffer(1, count, audioContext.sampleRate);
+        const channel = buffer.getChannelData(0);
+        for (let i = 0; i < count; i++) {
+          const fade = Math.pow(1 - i / count, 2.2);
+          channel[i] = (Math.random() * 2 - 1) * fade;
+        }
+        const source = audioContext.createBufferSource();
+        source.buffer = buffer;
+        const filter = audioContext.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.Q.value = 0.7;
+        const now = audioContext.currentTime;
+        filter.frequency.setValueAtTime(1900, now);
+        filter.frequency.exponentialRampToValueAtTime(520, now + duration);
+        const gain = audioContext.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.13, now + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        source.connect(filter).connect(gain).connect(audioContext.destination);
+        source.start(now);
+        source.stop(now + duration);
+      });
+    }
+
+    $('url-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const rawUrl = pdfUrlInput.value.trim();
+      try {
+        const parsed = new URL(rawUrl);
+        if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Adresse web attendue.');
+        history.replaceState({}, '', `${window.location.pathname}?pdf=${encodeURIComponent(parsed.href)}`);
+        await warmAudio();
+        await openPdf(parsed.href, false);
+      } catch (error) {
+        setStatus('Saisissez une adresse web complète commençant par https:// ou http://.', true);
+      }
+    });
+
+    $('pdf-file').addEventListener('change', async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (localFileUrl) URL.revokeObjectURL(localFileUrl);
+      localFileUrl = URL.createObjectURL(file);
+      history.replaceState({}, '', window.location.pathname);
+      await warmAudio();
+      await openPdf(localFileUrl, true);
+      event.target.value = '';
+    });
+
+    $('prev-page').addEventListener('click', async () => { await warmAudio(); if (pageFlip) pageFlip.flipPrev(); });
+    $('next-page').addEventListener('click', async () => { await warmAudio(); if (pageFlip) pageFlip.flipNext(); });
+    $('reader-stage').addEventListener('pointerdown', () => warmAudio(), { passive: true });
+    $('change-pdf').addEventListener('click', () => { setupPanel.hidden = false; setupPanel.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    $('sound-toggle').addEventListener('click', async () => {
+      soundEnabled = !soundEnabled;
+      $('sound-toggle').textContent = `Son du feuilletage : ${soundEnabled ? 'activé' : 'coupé'}`;
+      $('sound-toggle').setAttribute('aria-pressed', String(soundEnabled));
+      if (soundEnabled) await warmAudio();
+    });
+    $('fullscreen').addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement) await reader.requestFullscreen();
+        else await document.exitFullscreen();
+      } catch (_) { setStatus('Le plein écran n’est pas disponible dans ce navigateur.', true); }
+    });
+    $('copy-link').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(shareLink.value);
+        $('copy-link').textContent = 'Lien copié';
+        setTimeout(() => $('copy-link').textContent = 'Copier le lien', 1800);
+      } catch (_) {
+        shareLink.focus(); shareLink.select();
+        setStatus('Sélectionnez le lien puis copiez-le avec Ctrl+C (ou ⌘C sur Mac).');
+      }
+    });
+    document.addEventListener('keydown', (event) => {
+      if (!pageFlip || setupPanel.hidden === false) return;
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (event.key === 'ArrowRight') pageFlip.flipNext();
+      if (event.key === 'ArrowLeft') pageFlip.flipPrev();
+    });
+
+    const initialPdf = new URLSearchParams(window.location.search).get('pdf');
+    if (initialPdf) {
+      pdfUrlInput.value = initialPdf;
+      openPdf(initialPdf, false);
+    }
+  </script>
+</body>
+</html>
